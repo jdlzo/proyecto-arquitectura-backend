@@ -1,7 +1,6 @@
 import { Controller, Get, Post, Patch, Delete, Body, Param, Query, NotFoundException, BadRequestException, UsePipes, ValidationPipe } from '@nestjs/common';
 import { ReviewsService } from './reviews.service.js';
-import { CreateReviewDto } from './dto/create-review.dto.js';
-import { UpdateReviewDto } from './dto/update-review.dto.js';
+import { CreateReviewDto, UpdateReviewDto } from './dto/reviews.dto.js';
 
 @Controller('reviews')
 export class ReviewsController {

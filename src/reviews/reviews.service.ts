@@ -1,7 +1,6 @@
 import { Injectable, BadRequestException, NotFoundException, InternalServerErrorException } from '@nestjs/common';
 import { supabase } from '../supabase/supabase.client.js';
-import { CreateReviewDto } from './dto/create-review.dto.js';
-import { UpdateReviewDto } from './dto/update-review.dto.js';
+import { CreateReviewDto, UpdateReviewDto } from './dto/reviews.dto.js';
 
 const OFFENSIVE_WORDS = [
   // 1. Vulgaridades directas sobre la comida o el lugar
@@ -42,7 +41,7 @@ function containsOffensive(text: string): boolean {
 @Injectable()
 export class ReviewsService {
   async create(createDto: CreateReviewDto) {
-    if (containsOffensive(createDto.text)) {
+    if (createDto.comment && containsOffensive(createDto.comment)) {
       throw new BadRequestException('Texto contiene lenguaje inapropiado');
     }
 
@@ -54,7 +53,7 @@ export class ReviewsService {
           user_id: createDto.userId,
           place_id: createDto.placeId,
           rating: createDto.rating,
-          text: createDto.text,
+          comment: createDto.comment,
         },
       ])
       .single();
@@ -94,7 +93,7 @@ export class ReviewsService {
   }
 
   async update(id: string, updateDto: UpdateReviewDto) {
-    if (updateDto.text && containsOffensive(updateDto.text)) {
+    if (updateDto.comment && containsOffensive(updateDto.comment)) {
       throw new BadRequestException('Texto contiene lenguaje inapropiado');
     }
 
@@ -113,7 +112,7 @@ export class ReviewsService {
       .from('reviews')
       .update({
         rating: updateDto.rating,
-        text: updateDto.text,
+        comment: updateDto.comment,
       })
       .eq('id', id)
       .single();
