@@ -25,6 +25,24 @@
 
 [Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
 
+## Registro con verificación por correo
+
+El backend expone estos endpoints públicos:
+
+- `POST /auth/register/request-code` recibe `{ "email", "fullName" }`, comprueba que estén disponibles y envía un código de seis dígitos.
+- `POST /auth/register/verify` recibe `{ "email", "code", "password" }`, valida el código y crea la cuenta en `public.users`.
+- `POST /users` no permite crear cuentas sin verificar un código.
+
+El código vence a los 10 minutos, se almacena como HMAC, admite cinco intentos y el reenvío tiene un intervalo mínimo de 60 segundos. La contraseña no se guarda en la solicitud pendiente.
+
+### Configuración
+
+1. Ejecuta `registration_verifications_migration.sql` en el SQL Editor del mismo proyecto de Supabase que usa `DATABASE_URL`.
+2. Configura en local y en el servicio de Render `REGISTRATION_CODE_SECRET` con una clave aleatoria de al menos 32 bytes, más `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` y `SMTP_FROM`. Las variables aparecen como campos por completar en `render.yaml`; los secretos no deben incluirse en el repositorio ni en el frontend.
+3. Usa el URL base de este backend en el frontend (`VITE_API_URL`). El frontend añade `/auth/register/request-code` y `/auth/register/verify`.
+
+Si falta la configuración SMTP, el endpoint devuelve un error explícito y no confirma que el código fue enviado.
+
 ## Project setup
 
 ```bash

@@ -77,6 +77,9 @@ async function runTests() {
   const usersGetAll = await request('/users');
   assert(usersGetAll.status === 200, 'GET /users responde 200 OK');
 
+  const existingUser = usersGetAll.data?.[0];
+  assert(existingUser?.id, 'Hay al menos un usuario para las pruebas');
+
   const randomEmail = `usuario_${Date.now()}@test.com`;
   const userCreate = await request('/users', {
     method: 'POST',
@@ -86,31 +89,10 @@ async function runTests() {
       password: 'password123',
     }),
   });
-  assert(userCreate.status === 201, 'POST /users responde 201 Created');
-  const createdUser = userCreate.data;
+  assert(userCreate.status === 403, 'POST /users exige verificar el correo primero');
 
-  // Probar conflicto único (mismo correo)
-  const userConflict = await request('/users', {
-    method: 'POST',
-    body: JSON.stringify({
-      email: randomEmail,
-      fullName: 'Usuario Clon',
-      password: 'password123',
-    }),
-  });
-  assert(
-    userConflict.status === 409,
-    `POST /users con email duplicado responde 409 Conflict correctamente (Status: ${userConflict.status}, Msg: ${userConflict.data?.message})`,
-  );
-
-  const userGetOne = await request(`/users/${createdUser.id}`);
+  const userGetOne = await request(`/users/${existingUser.id}`);
   assert(userGetOne.status === 200, 'GET /users/:id responde 200 OK');
-
-  const userPatch = await request(`/users/${createdUser.id}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ fullName: 'Usuario Prueba Actualizado' }),
-  });
-  assert(userPatch.status === 200, 'PATCH /users/:id responde 200 OK');
 
   // ==========================================
   // 3. PRUEBAS PARA PLACES
@@ -126,7 +108,7 @@ async function runTests() {
       description: 'Hermoso lugar turístico de prueba en Manta',
       address: 'Malecón de Manta',
       categoryId: createdCategory.id,
-      authorId: createdUser.id,
+      authorId: existingUser.id,
       hasWifi: true,
       isOpen: true,
     }),
@@ -213,7 +195,7 @@ async function runTests() {
   const favCreate = await request('/user-favorites', {
     method: 'POST',
     body: JSON.stringify({
-      userId: createdUser.id,
+      userId: existingUser.id,
       placeId: createdPlace.id,
     }),
   });
@@ -223,7 +205,7 @@ async function runTests() {
   const favConflict = await request('/user-favorites', {
     method: 'POST',
     body: JSON.stringify({
-      userId: createdUser.id,
+      userId: existingUser.id,
       placeId: createdPlace.id,
     }),
   });
@@ -232,13 +214,13 @@ async function runTests() {
     `POST /user-favorites duplicado responde 409 Conflict correctamente (Status: ${favConflict.status}, Msg: ${favConflict.data?.message})`,
   );
 
-  const favGetByUser = await request(`/user-favorites/${createdUser.id}`);
+  const favGetByUser = await request(`/user-favorites/${existingUser.id}`);
   assert(favGetByUser.status === 200, 'GET /user-favorites/:userId responde 200 OK');
 
-  const favGetOne = await request(`/user-favorites/${createdUser.id}/${createdPlace.id}`);
+  const favGetOne = await request(`/user-favorites/${existingUser.id}/${createdPlace.id}`);
   assert(favGetOne.status === 200, 'GET /user-favorites/:userId/:placeId responde 200 OK');
 
-  const favDelete = await request(`/user-favorites/${createdUser.id}/${createdPlace.id}`, {
+  const favDelete = await request(`/user-favorites/${existingUser.id}/${createdPlace.id}`, {
     method: 'DELETE',
   });
   assert(favDelete.status === 200, 'DELETE /user-favorites/:userId/:placeId responde 200 OK');
@@ -254,7 +236,7 @@ async function runTests() {
     method: 'POST',
     body: JSON.stringify({
       placeId: createdPlace.id,
-      userId: createdUser.id,
+      userId: existingUser.id,
       rating: 5,
       comment: '¡Excelente lugar para estudiar y pasar la tarde!',
       authorName: 'Estudiante Tester',
@@ -281,25 +263,20 @@ async function runTests() {
   assert(reviewDelete.status === 200, 'DELETE /reviews/:id responde 200 OK');
 
   // ==========================================
-  // LIMPIEZA FINAL Y PRUEBAS DELETE DE PLACES, USERS Y CATEGORIES
+  // LIMPIEZA FINAL Y PRUEBAS DELETE DE PLACES Y CATEGORIES
   // ==========================================
-  console.log('\n▶ [7/7] Pruebas de DELETE para places, users y categories');
+  console.log('\n▶ [7/7] Pruebas de DELETE para places y categories');
   const placeDelete = await request(`/places/${createdPlace.id}`, {
     method: 'DELETE',
   });
   assert(placeDelete.status === 200, 'DELETE /places/:id responde 200 OK');
-
-  const userDelete = await request(`/users/${createdUser.id}`, {
-    method: 'DELETE',
-  });
-  assert(userDelete.status === 200, 'DELETE /users/:id responde 200 OK');
 
   const catDelete = await request(`/categories/${createdCategory.id}`, {
     method: 'DELETE',
   });
   assert(catDelete.status === 200, 'DELETE /categories/:id responde 200 OK');
 
-  console.log('\n🎉 ¡TODAS LAS PRUEBAS DE GET, POST, PATCH, DELETE Y CONFLICTOS PASARON EXITOSAMENTE!');
+  console.log('\n🎉 ¡TODAS LAS PRUEBAS DE LOS ENDPOINTS PERMITIDOS PASARON EXITOSAMENTE!');
 }
 
 runTests().catch((err) => {

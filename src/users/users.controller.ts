@@ -2,13 +2,14 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Param,
   ParseUUIDPipe,
   Patch,
   Post,
 } from '@nestjs/common';
-import { CreateUserDto, UpdateUserDto } from './dto/users.dto.js';
+import { UpdateUserDto } from './dto/users.dto.js';
 import { UserEntity } from './entities/users.entity.js';
 import { UsersService } from './users.service.js';
 
@@ -27,8 +28,8 @@ export class UsersController {
   }
 
   @Post()
-  async create(@Body() createUserDto: CreateUserDto): Promise<UserEntity> {
-    return await this.usersService.create(createUserDto);
+  create(): never {
+    throw new ForbiddenException('Las cuentas solo se crean después de verificar el código enviado al correo.');
   }
 
   @Patch(':id')

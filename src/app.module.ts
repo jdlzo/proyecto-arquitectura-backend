@@ -9,9 +9,11 @@ import { PlacesModule } from './places/places.module.js';
 import { CategoriesModule } from './categories/categories.module.js';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { AuthModule } from './auth/auth.module.js';
 
 @Module({
   imports: [
+    AuthModule,
     UsersModule,
     UserFavoritesModule,
     ReviewsModule,
