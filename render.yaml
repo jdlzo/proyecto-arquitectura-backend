@@ -11,6 +11,8 @@ services:
         value: 20
       - key: PORT
         value: 10000
+      - key: DATABASE_URL
+        sync: false
       - key: REGISTRATION_CODE_SECRET
         sync: false
       - key: SMTP_HOST
