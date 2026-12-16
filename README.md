@@ -31,6 +31,9 @@ El backend expone estos endpoints públicos:
 
 - `POST /auth/register/request-code` recibe `{ "email", "fullName" }`, comprueba que estén disponibles y envía un código de seis dígitos.
 - `POST /auth/register/verify` recibe `{ "email", "code", "password" }`, valida el código y crea la cuenta en `public.users`.
+- `POST /auth/forgot-password` recibe `{ "email" }` y envía un código de recuperación si la cuenta existe.
+- `POST /auth/verify-reset-code` recibe `{ "email", "code" }` y comprueba el código.
+- `POST /auth/reset-password` recibe `{ "email", "code", "newPassword" }` y actualiza la contraseña.
 - `POST /users` no permite crear cuentas sin verificar un código.
 
 El código vence a los 10 minutos, se almacena como HMAC, admite cinco intentos y el reenvío tiene un intervalo mínimo de 60 segundos. La contraseña no se guarda en la solicitud pendiente.

@@ -1,18 +1,24 @@
 import {
+  BadRequestException,
   ConflictException,
   HttpException,
   HttpStatus,
   Injectable,
   InternalServerErrorException,
   Logger,
+  NotFoundException,
+  OnModuleInit,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomInt, createHmac, timingSafeEqual } from 'node:crypto';
-import { DataSource, EntityManager, QueryFailedError } from 'typeorm';
+import { DataSource, EntityManager, MoreThan, QueryFailedError } from 'typeorm';
 import { Role, UserEntity } from '../users/entities/users.entity.js';
+import { ForgotPasswordDto, ResetPasswordDto, VerifyResetCodeDto } from './dto/password-reset.dto.js';
 import { RequestRegistrationCodeDto, VerifyRegistrationCodeDto } from './dto/registration.dto.js';
 import { RegistrationVerificationEntity } from './entities/registration-verification.entity.js';
+import { MailService } from './mail.service.js';
+import { PasswordResetCodeEntity } from './password-reset.entity.js';
 import { RegistrationMailerService } from './registration-mailer.service.js';
 
 const CODE_TTL_MS = 10 * 60 * 1000;
@@ -22,14 +28,91 @@ const VERIFY_RETRY_WINDOW_MS = 2 * 60 * 1000;
 type PublicRegisteredUser = Pick<UserEntity, 'id' | 'email' | 'fullName' | 'role'>;
 
 @Injectable()
-export class AuthService {
+export class AuthService implements OnModuleInit {
   private readonly logger = new Logger(AuthService.name);
 
   constructor(
     private readonly dataSource: DataSource,
     private readonly configService: ConfigService,
     private readonly registrationMailer: RegistrationMailerService,
+    private readonly mail: MailService,
   ) {}
+
+  async onModuleInit(): Promise<void> {
+    await this.dataSource.query(`
+      CREATE TABLE IF NOT EXISTS public.password_reset_codes (
+        id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+        email TEXT NOT NULL,
+        code TEXT NOT NULL,
+        "expiresAt" TIMESTAMPTZ NOT NULL,
+        used BOOLEAN NOT NULL DEFAULT FALSE,
+        "createdAt" TIMESTAMPTZ NOT NULL DEFAULT TIMEZONE('utc'::text, NOW())
+      );
+      CREATE INDEX IF NOT EXISTS idx_password_reset_codes_email
+        ON public.password_reset_codes (email);
+    `);
+  }
+
+  private normalizeEmail(email: string): string {
+    return email.trim().toLowerCase();
+  }
+
+  private generateCode(): string {
+    return String(randomInt(100_000, 1_000_000));
+  }
+
+  async forgotPassword(dto: ForgotPasswordDto): Promise<{ message: string }> {
+    const message = 'Si el correo está registrado, recibirás un código de verificación.';
+    const email = this.normalizeEmail(dto.email);
+    const user = await this.dataSource.getRepository(UserEntity).findOne({ where: { email } });
+    if (!user) return { message };
+
+    const repository = this.dataSource.getRepository(PasswordResetCodeEntity);
+    const code = this.generateCode();
+    const expiresAt = new Date(Date.now() + CODE_TTL_MS);
+    await repository.update({ email, used: false }, { used: true });
+    await repository.save(repository.create({ email, code, expiresAt, used: false }));
+    await this.mail.sendPasswordResetCode(email, code);
+    return { message };
+  }
+
+  async verifyResetCode(dto: VerifyResetCodeDto): Promise<{ valid: boolean; message: string }> {
+    const row = await this.dataSource.getRepository(PasswordResetCodeEntity).findOne({
+      where: {
+        email: this.normalizeEmail(dto.email),
+        code: dto.code.trim(),
+        used: false,
+        expiresAt: MoreThan(new Date()),
+      },
+      order: { createdAt: 'DESC' },
+    });
+    if (!row) throw new BadRequestException('El código es inválido o ha expirado.');
+    return { valid: true, message: 'Código válido.' };
+  }
+
+  async resetPassword(dto: ResetPasswordDto): Promise<{ message: string }> {
+    const email = this.normalizeEmail(dto.email);
+    const repository = this.dataSource.getRepository(PasswordResetCodeEntity);
+    const row = await repository.findOne({
+      where: {
+        email,
+        code: dto.code.trim(),
+        used: false,
+        expiresAt: MoreThan(new Date()),
+      },
+      order: { createdAt: 'DESC' },
+    });
+    if (!row) throw new BadRequestException('El código es inválido o ha expirado.');
+
+    const users = this.dataSource.getRepository(UserEntity);
+    const user = await users.findOne({ where: { email } });
+    if (!user) throw new NotFoundException('Usuario no encontrado.');
+
+    user.passwordHash = Buffer.from(dto.newPassword, 'latin1').toString('base64');
+    await users.save(user);
+    await repository.update({ email, used: false }, { used: true });
+    return { message: 'Contraseña actualizada correctamente.' };
+  }
 
   async requestRegistrationCode(dto: RequestRegistrationCodeDto) {
     const email = dto.email.trim().toLowerCase();

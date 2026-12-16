@@ -5,6 +5,7 @@ import { DataSource } from 'typeorm';
 import { UserEntity } from '../users/entities/users.entity.js';
 import { AuthService } from './auth.service.js';
 import { RegistrationVerificationEntity } from './entities/registration-verification.entity.js';
+import { MailService } from './mail.service.js';
 import { RegistrationMailerService } from './registration-mailer.service.js';
 
 describe('AuthService registration', () => {
@@ -84,6 +85,7 @@ describe('AuthService registration', () => {
         { provide: DataSource, useValue: dataSource },
         { provide: ConfigService, useValue: configService },
         { provide: RegistrationMailerService, useValue: registrationMailer },
+        { provide: MailService, useValue: { sendPasswordResetCode: vi.fn() } },
       ],
     }).compile();
 

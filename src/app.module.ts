@@ -7,19 +7,19 @@ import { ReviewsModule } from './reviews/reviews.module.js';
 import { PlaceLikesModule } from './place_likes/place_likes.module.js';
 import { PlacesModule } from './places/places.module.js';
 import { CategoriesModule } from './categories/categories.module.js';
+import { AuthModule } from './auth/auth.module.js';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { AuthModule } from './auth/auth.module.js';
 
 @Module({
   imports: [
-    AuthModule,
     UsersModule,
     UserFavoritesModule,
     ReviewsModule,
     PlaceLikesModule,
     PlacesModule,
     CategoriesModule,
+    AuthModule,
     ConfigModule.forRoot({ isGlobal: true }),
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
