@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CreateReviewDto, ReviewsQueryDto, UpdateReviewDto } from './dto/reviews.dto.js';
 import { reviewsentity } from './entities/reviews.entity.js';
+import { assertCleanText } from '../common/moderation/profanity.filter.js';
 
 @Injectable()
 export class ReviewsService {
@@ -30,6 +31,8 @@ export class ReviewsService {
   }
 
   async create(dto: CreateReviewDto): Promise<reviewsentity> {
+    assertCleanText(dto.comment, 'comentario');
+    assertCleanText(dto.authorName, 'nombre');
     try {
       const review = this.reviewRepository.create(dto);
       return await this.reviewRepository.save(review);
@@ -48,6 +51,7 @@ export class ReviewsService {
 
   async update(id: string, dto: UpdateReviewDto): Promise<reviewsentity> {
     const review = await this.findOne(id);
+    assertCleanText(dto.comment, 'comentario');
     try {
       Object.assign(review, dto);
       return await this.reviewRepository.save(review);
