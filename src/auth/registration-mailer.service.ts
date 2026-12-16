@@ -27,6 +27,9 @@ export class RegistrationMailerService {
         port,
         secure,
         auth: { user, pass: password },
+        connectionTimeout: 15_000,
+        greetingTimeout: 10_000,
+        socketTimeout: 30_000,
       });
 
       await transporter.sendMail({
@@ -38,7 +41,16 @@ export class RegistrationMailerService {
       });
     } catch (error) {
       const details = error instanceof Error ? error.message : String(error);
-      this.logger.error(`No se pudo enviar el código de registro: ${details}`);
+      const code =
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        typeof error.code === 'string'
+          ? error.code
+          : undefined;
+      this.logger.error(
+        `No se pudo enviar el código de registro via ${host}:${port}${code ? ` (${code})` : ''}: ${details}`,
+      );
       throw new ServiceUnavailableException('No se pudo enviar el correo de verificación. Inténtalo más tarde.');
     }
   }
