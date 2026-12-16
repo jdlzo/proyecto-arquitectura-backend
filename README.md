@@ -41,8 +41,8 @@ El código vence a los 10 minutos, se almacena como HMAC, admite cinco intentos 
 ### Configuración
 
 1. Ejecuta `registration_verifications_migration.sql` en el SQL Editor del mismo proyecto de Supabase que usa `DATABASE_URL`.
-2. Configura en local y en el servicio de Render `REGISTRATION_CODE_SECRET` con una clave aleatoria de al menos 32 bytes, más `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` y `SMTP_FROM`. Las variables aparecen como campos por completar en `render.yaml`; los secretos no deben incluirse en el repositorio ni en el frontend.
-3. Usa el URL base de este backend en el frontend (`VITE_API_URL`). El frontend añade `/auth/register/request-code` y `/auth/register/verify`.
+2. Configura en local y en Render `REGISTRATION_CODE_SECRET` (al menos 32 bytes) y SMTP: `SMTP_HOST`, `SMTP_PORT=465`, `SMTP_SECURE=true`, `SMTP_USER`, `SMTP_PASS` y `SMTP_FROM`. No uses `MAIL_FROM`: no es la variable de remitente del backend. Los secretos no deben incluirse en el repositorio ni en el frontend.
+3. Configura el frontend con la URL del backend que Render haya desplegado. Si `VITE_API_URL=/api`, la regla de rewrite de Vercel debe enviar `/api/:path*` a `https://<URL-DEL-BACKEND-EN-RENDER>/:path*`; reemplaza el destino por el dominio real del servicio.
 
 Si falta la configuración SMTP, el endpoint devuelve un error explícito y no confirma que el código fue enviado.
 

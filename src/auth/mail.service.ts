@@ -14,11 +14,11 @@ export class MailService {
     const port = Number(this.config.get<string>('SMTP_PORT') || 465);
     const user = (this.config.get<string>('SMTP_USER') || 'resend').trim();
     const pass = (this.config.get<string>('SMTP_PASS') || this.config.get<string>('RESEND_API_KEY') || '').trim();
-    const mailFrom = this.config.get<string>('MAIL_FROM')?.trim();
+    const smtpFrom = this.config.get<string>('SMTP_FROM')?.trim();
 
     // Resend usa "resend" como SMTP_USER (no es un email), así que no sirve como remitente.
     const userIsEmail = !!user && user.includes('@');
-    this.from = mailFrom || (userIsEmail ? user : 'Manta Campus <onboarding@resend.dev>');
+    this.from = smtpFrom || (userIsEmail ? user : 'Manta Campus <onboarding@resend.dev>');
 
     if (host && pass) {
       this.transporter = nodemailer.createTransport({
