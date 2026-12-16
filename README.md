@@ -42,7 +42,7 @@ El código vence a los 10 minutos, se almacena como HMAC, admite cinco intentos 
 
 1. Ejecuta `registration_verifications_migration.sql` en el SQL Editor del mismo proyecto de Supabase que usa `DATABASE_URL`.
 2. Configura `DATABASE_URL` en local y en Render con la cadena de conexión PostgreSQL del mismo proyecto de Supabase donde ejecutaste la migración.
-3. Configura en local `REGISTRATION_CODE_SECRET` (al menos 32 bytes). Render lo genera automáticamente desde `render.yaml`. Configura también en local y en Render SMTP: `SMTP_HOST`, `SMTP_PORT=465`, `SMTP_SECURE=true`, `SMTP_USER`, `SMTP_PASS` y `SMTP_FROM`. No uses `MAIL_FROM`: no es la variable de remitente del backend. Los secretos no deben incluirse en el repositorio ni en el frontend.
+3. Configura en local `REGISTRATION_CODE_SECRET` (al menos 32 bytes). Render lo genera automáticamente desde `render.yaml`. Para Gmail SMTP, configura `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587` y `SMTP_SECURE=false` (STARTTLS), además de `SMTP_USER`, `SMTP_PASS` (contraseña de aplicación) y `SMTP_FROM`. También puedes usar el puerto 465 con `SMTP_SECURE=true`. No uses `MAIL_FROM`: no es la variable de remitente del backend. Los secretos no deben incluirse en el repositorio ni en el frontend.
 4. Configura el frontend con la URL del backend que Render haya desplegado. Si `VITE_API_URL=/api`, la regla de rewrite de Vercel debe enviar `/api/:path*` a `https://<URL-DEL-BACKEND-EN-RENDER>/:path*`; reemplaza el destino por el dominio real del servicio.
 
 Si falta la configuración SMTP, el endpoint devuelve un error explícito y no confirma que el código fue enviado.
