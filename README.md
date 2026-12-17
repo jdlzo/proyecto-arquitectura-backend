@@ -36,16 +36,17 @@ El backend expone estos endpoints públicos:
 - `POST /auth/reset-password` recibe `{ "email", "code", "newPassword" }` y actualiza la contraseña.
 - `POST /users` no permite crear cuentas sin verificar un código.
 
-El código vence a los 10 minutos, se almacena como HMAC, admite cinco intentos y el reenvío tiene un intervalo mínimo de 60 segundos. La contraseña no se guarda en la solicitud pendiente.
+Supabase Auth genera y valida el OTP y aplica su expiración y límites de reenvío. El backend crea la fila en `public.users` solo después de validar el código; la contraseña no se almacena mientras el registro está pendiente.
 
 ### Configuración
 
-1. Ejecuta `registration_verifications_migration.sql` en el SQL Editor del mismo proyecto de Supabase que usa `DATABASE_URL`.
-2. Configura `DATABASE_URL` en local y en Render con la cadena de conexión PostgreSQL del mismo proyecto de Supabase donde ejecutaste la migración.
-3. Configura en local `REGISTRATION_CODE_SECRET` (al menos 32 bytes). Render lo genera automáticamente desde `render.yaml`. Para Gmail SMTP, configura `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587` y `SMTP_SECURE=false` (STARTTLS), además de `SMTP_USER`, `SMTP_PASS` (contraseña de aplicación) y `SMTP_FROM`. También puedes usar el puerto 465 con `SMTP_SECURE=true`. No uses `MAIL_FROM`: no es la variable de remitente del backend. Los secretos no deben incluirse en el repositorio ni en el frontend.
-4. Configura el frontend con la URL del backend que Render haya desplegado. Si `VITE_API_URL=/api`, la regla de rewrite de Vercel debe enviar `/api/:path*` a `https://<URL-DEL-BACKEND-EN-RENDER>/:path*`; reemplaza el destino por el dominio real del servicio.
+1. Configura `DATABASE_URL`, `SUPABASE_URL` y la clave pública `SUPABASE_KEY` del mismo proyecto de Supabase en local y Render. La clave pública se encuentra en la configuración API del proyecto; no uses `SUPABASE_SERVICE_ROLE_KEY` en el frontend.
+2. En Supabase, habilita el proveedor de email en Authentication. Configura un SMTP personalizado en Authentication → SMTP Settings para enviar códigos a destinatarios externos. Puedes usar Gmail con una contraseña de aplicación; esta conexión sale desde Supabase, no desde Render.
+3. En Authentication → Email Templates, modifica la plantilla de Magic Link para mostrar `{{ .Token }}`; el frontend espera un OTP numérico de seis dígitos. Configura en Supabase la expiración y los límites de envío según necesites.
+4. `SMTP_*` en Render sigue siendo usado por la recuperación de contraseña. El registro usa Supabase Auth y ya no necesita `REGISTRATION_CODE_SECRET` ni la migración `registration_verifications_migration.sql`; si ejecutaste esa migración antes, su tabla queda sin uso.
+5. Configura el frontend con la URL del backend que Render haya desplegado. Si `VITE_API_URL=/api`, la regla de rewrite de Vercel debe enviar `/api/:path*` a `https://<URL-DEL-BACKEND-EN-RENDER>/:path*`; reemplaza el destino por el dominio real del servicio.
 
-Si falta la configuración SMTP, el endpoint devuelve un error explícito y no confirma que el código fue enviado.
+No incluyas claves secretas en el repositorio ni en el frontend.
 
 ## Project setup
 

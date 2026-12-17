@@ -1,26 +1,17 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { ConfigService } from '@nestjs/config';
 import { UnauthorizedException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { UserEntity } from '../users/entities/users.entity.js';
 import { AuthService } from './auth.service.js';
-import { RegistrationVerificationEntity } from './entities/registration-verification.entity.js';
 import { MailService } from './mail.service.js';
-import { RegistrationMailerService } from './registration-mailer.service.js';
+import { SupabaseEmailAuthService } from './supabase-email-auth.service.js';
 
 describe('AuthService registration', () => {
   let service: AuthService;
-  let savedVerification: RegistrationVerificationEntity | null = null;
-  let sentCode = '';
 
   const userQueryBuilder = {
     where: vi.fn().mockReturnThis(),
     getOne: vi.fn().mockResolvedValue(null),
-  };
-  const verificationQueryBuilder = {
-    setLock: vi.fn().mockReturnThis(),
-    where: vi.fn().mockReturnThis(),
-    getOne: vi.fn(async () => savedVerification),
   };
   const userRepository = {
     createQueryBuilder: vi.fn(() => userQueryBuilder),
@@ -30,52 +21,28 @@ describe('AuthService registration', () => {
     })),
     save: vi.fn(async (user: UserEntity) => user),
   };
-  const verificationRepository = {
-    findOneBy: vi.fn().mockResolvedValue(null),
-    create: vi.fn((fields: Partial<RegistrationVerificationEntity>) => ({
-      ...fields,
-    })),
-    save: vi.fn(async (verification: RegistrationVerificationEntity) => {
-      savedVerification = verification;
-      return verification;
-    }),
-    delete: vi.fn(),
-    createQueryBuilder: vi.fn(() => verificationQueryBuilder),
-  };
   const manager = {
-    getRepository: vi.fn((entity: unknown) =>
-      entity === UserEntity ? userRepository : verificationRepository,
-    ),
-    save: vi.fn(async (verification: RegistrationVerificationEntity) => verification),
-    findOne: vi.fn(),
+    getRepository: vi.fn(() => userRepository),
   };
   const dataSource = {
     manager,
-    getRepository: vi.fn(() => verificationRepository),
     transaction: vi.fn(
       async (callback: (manager: typeof manager) => Promise<unknown>) => callback(manager),
     ),
   };
-  const configService = { get: vi.fn(() => 'test-registration-secret-0123456789') };
-  const registrationMailer = {
-    sendCode: vi.fn(async (_email: string, code: string) => {
-      sentCode = code;
-    }),
+  const supabaseEmailAuth = {
+    sendCode: vi.fn(),
+    verifyCode: vi.fn(),
   };
 
   beforeEach(async () => {
     vi.clearAllMocks();
-    savedVerification = null;
-    sentCode = '';
     userQueryBuilder.getOne.mockResolvedValue(null);
-    verificationRepository.findOneBy.mockResolvedValue(null);
-    verificationQueryBuilder.getOne.mockImplementation(async () => savedVerification);
-    verificationRepository.save.mockImplementation(async (verification) => {
-      savedVerification = verification;
-      return verification;
-    });
-    registrationMailer.sendCode.mockImplementation(async (_email, code) => {
-      sentCode = code;
+    userRepository.save.mockImplementation(async (user) => user);
+    supabaseEmailAuth.sendCode.mockResolvedValue(undefined);
+    supabaseEmailAuth.verifyCode.mockResolvedValue({
+      id: 'auth-user-id',
+      user_metadata: { full_name: 'New User' },
     });
     dataSource.transaction.mockImplementation(async (callback) => callback(manager));
 
@@ -83,8 +50,7 @@ describe('AuthService registration', () => {
       providers: [
         AuthService,
         { provide: DataSource, useValue: dataSource },
-        { provide: ConfigService, useValue: configService },
-        { provide: RegistrationMailerService, useValue: registrationMailer },
+        { provide: SupabaseEmailAuthService, useValue: supabaseEmailAuth },
         { provide: MailService, useValue: { sendPasswordResetCode: vi.fn() } },
       ],
     }).compile();
@@ -92,7 +58,7 @@ describe('AuthService registration', () => {
     service = module.get<AuthService>(AuthService);
   });
 
-  it('sends a six-digit code and stores only its HMAC', async () => {
+  it('requests a Supabase email OTP after checking the account details', async () => {
     await expect(
       service.requestRegistrationCode({
         email: ' New.User@example.com ',
@@ -100,20 +66,16 @@ describe('AuthService registration', () => {
       }),
     ).resolves.toEqual({ message: 'Código enviado. Revisa tu correo.' });
 
-    expect(sentCode).toMatch(/^\d{6}$/);
-    expect(registrationMailer.sendCode).toHaveBeenCalledWith(
+    expect(supabaseEmailAuth.sendCode).toHaveBeenCalledWith(
       'new.user@example.com',
-      sentCode,
+      'New User',
     );
-    expect(savedVerification?.codeHash).not.toBe(sentCode);
-    expect(savedVerification).not.toHaveProperty('passwordHash');
   });
 
-  it('does not create an account for an invalid code and creates one after verification', async () => {
-    await service.requestRegistrationCode({
-      email: 'new.user@example.com',
-      fullName: 'New User',
-    });
+  it('creates a public user only after Supabase verifies the OTP', async () => {
+    supabaseEmailAuth.verifyCode.mockRejectedValueOnce(
+      new UnauthorizedException('El código es incorrecto o ha expirado.'),
+    );
 
     await expect(
       service.verifyRegistrationCode({
@@ -123,42 +85,24 @@ describe('AuthService registration', () => {
       }),
     ).rejects.toBeInstanceOf(UnauthorizedException);
     expect(userRepository.save).not.toHaveBeenCalled();
-    expect(savedVerification?.attempts).toBe(1);
 
     const result = await service.verifyRegistrationCode({
       email: 'new.user@example.com',
-      code: sentCode,
+      code: '123456',
       password: 'StrongPass123!',
     });
 
-    expect(result.user).toMatchObject({
-      id: 'new-user-id',
-      email: 'new.user@example.com',
-      fullName: 'New User',
+    expect(result).toMatchObject({
+      message: 'Cuenta creada correctamente.',
+      user: {
+        id: 'auth-user-id',
+        email: 'new.user@example.com',
+        fullName: 'New User',
+      },
     });
     expect(userRepository.save).toHaveBeenCalledTimes(1);
     expect(userRepository.save.mock.calls[0][0].passwordHash).toBe(
       Buffer.from('StrongPass123!', 'latin1').toString('base64'),
     );
-    expect(savedVerification?.verifiedAt).toBeInstanceOf(Date);
-  });
-
-  it('rejects verification after five incorrect attempts', async () => {
-    await service.requestRegistrationCode({
-      email: 'new.user@example.com',
-      fullName: 'New User',
-    });
-
-    if (!savedVerification) throw new Error('Expected a pending verification.');
-    savedVerification.attempts = 5;
-
-    await expect(
-      service.verifyRegistrationCode({
-        email: 'new.user@example.com',
-        code: sentCode,
-        password: 'StrongPass123!',
-      }),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
-    expect(userRepository.save).not.toHaveBeenCalled();
   });
 });

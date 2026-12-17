@@ -13,8 +13,10 @@ services:
         value: 10000
       - key: DATABASE_URL
         sync: false
-      - key: REGISTRATION_CODE_SECRET
-        generateValue: true
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_KEY
+        sync: false
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT
